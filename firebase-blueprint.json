@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "UserList": {
+      "title": "UserList",
+      "description": "Personal watched-movies checklist owned by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who owns this checklist."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional display name shown inside the owner's header."
+        },
+        "watchedIds": {
+          "type": "array",
+          "description": "Bounded array (max 211 items) of integer movie IDs marked as watched (1..211)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user's checklist document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user's checklist was last updated."
+        }
+      },
+      "required": ["ownerId", "displayName", "watchedIds", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/userLists/{userId}": {
+      "schema": { "$ref": "#/entities/UserList" },
+      "description": "Stores each authenticated user's private list of watched movie IDs. Accessible strictly by the owning verified user."
+    }
+  }
+}

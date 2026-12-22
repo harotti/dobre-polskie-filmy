@@ -5,11 +5,39 @@ import {
   Copy,
   Dices,
   Frown,
+  Loader2,
+  LogIn,
+  LogOut,
   RotateCcw,
   Search,
+  User as UserIcon,
   X,
 } from "lucide-react";
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from "firebase/auth";
+import {
+  doc,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from "firebase/firestore";
 import { MOVIES, STORAGE_KEY, type Movie } from "./data/movies";
+import {
+  OperationType,
+  UID_PATTERN,
+  USER_LISTS_COLLECTION,
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  sanitizeDisplayName,
+  sanitizeWatchedIds,
+} from "./firebase";
 
 type FilterMode = "all" | "unwatched" | "watched";
 
@@ -40,7 +68,21 @@ function normalizeText(text: string): string {
 }
 
 export default function App() {
-  const [watchedIds, setWatchedIds] = useState<Set<number>>(() => loadWatchedIds());
+  const [localWatchedIds, setLocalWatchedIds] = useState<Set<number>>(() =>
+    loadWatchedIds()
+  );
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [cloudWatchedIds, setCloudWatchedIds] = useState<Set<number>>(
+    () => new Set()
+  );
+  const [cloudLoaded, setCloudLoaded] = useState(false);
+  const [cloudDocExists, setCloudDocExists] = useState(false);
+  const [isAuthBusy, setIsAuthBusy] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+  const [importBannerDismissed, setImportBannerDismissed] = useState(false);
+
   const [currentFilter, setCurrentFilter] = useState<FilterMode>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
@@ -52,6 +94,13 @@ export default function App() {
   const toastTimeoutRef = useRef<number | null>(null);
   const highlightTimeoutRef = useRef<number | null>(null);
   const pendingScrollIdRef = useRef<number | null>(null);
+  const cloudDocExistsRef = useRef(false);
+  const cloudWatchedIdsRef = useRef<Set<number>>(new Set());
+  const pendingWriteQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const localLoadedRef = useRef(true);
+
+  const isSignedIn = Boolean(user);
+  const watchedIds = isSignedIn ? cloudWatchedIds : localWatchedIds;
 
   const totalCount = MOVIES.length;
   const watchedCount = watchedIds.size;
@@ -81,9 +130,134 @@ export default function App() {
     };
   }, []);
 
+  // Auth readiness gate
   useEffect(() => {
-    saveWatchedIds(watchedIds);
-  }, [watchedIds]);
+    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAvatarError(false);
+      setImportBannerDismissed(false);
+      if (!nextUser) {
+        cloudWatchedIdsRef.current = new Set();
+        setCloudWatchedIds(new Set());
+        setCloudLoaded(false);
+        setCloudDocExists(false);
+        cloudDocExistsRef.current = false;
+      }
+      setAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  // Persist guest checklist locally only when signed out
+  useEffect(() => {
+    if (!isSignedIn && localLoadedRef.current) {
+      saveWatchedIds(localWatchedIds);
+    }
+  }, [isSignedIn, localWatchedIds]);
+
+  // Single-document real-time sync for the signed-in user's personal checklist
+  const uid = user?.uid ?? null;
+  useEffect(() => {
+    if (!authReady || !uid) return;
+    if (!UID_PATTERN.test(uid) || uid.length > 128) return;
+
+    const docPath = `${USER_LISTS_COLLECTION}/${uid}`;
+    const docRef = doc(db, USER_LISTS_COLLECTION, uid);
+
+    const unsubscribe = onSnapshot(
+      docRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          const rawIds = Array.isArray(data?.watchedIds) ? data.watchedIds : [];
+          const cleanIds = sanitizeWatchedIds(
+            rawIds.filter((id): id is number => typeof id === "number")
+          );
+          const nextSet = new Set(cleanIds);
+          cloudDocExistsRef.current = true;
+          cloudWatchedIdsRef.current = nextSet;
+          setCloudDocExists(true);
+          setCloudWatchedIds(nextSet);
+        } else {
+          const emptySet = new Set<number>();
+          cloudDocExistsRef.current = false;
+          cloudWatchedIdsRef.current = emptySet;
+          setCloudDocExists(false);
+          setCloudWatchedIds(emptySet);
+        }
+        setCloudLoaded(true);
+      },
+      (error) => {
+        setCloudLoaded(true);
+        showToast("Nie udało się wczytać Twojej listy z chmury.");
+        try {
+          handleFirestoreError(error, OperationType.GET, docPath);
+        } catch {
+          // Structured error already logged via handleFirestoreError
+        }
+      }
+    );
+
+    return unsubscribe;
+  }, [authReady, uid, showToast]);
+
+  const persistCloudWatchedIds = useCallback(
+    (targetUser: User, nextIds: Set<number>) => {
+      const targetUid = targetUser.uid;
+      if (!UID_PATTERN.test(targetUid) || targetUid.length > 128) return;
+
+      const docPath = `${USER_LISTS_COLLECTION}/${targetUid}`;
+      const docRef = doc(db, USER_LISTS_COLLECTION, targetUid);
+      const payloadIds = sanitizeWatchedIds(nextIds);
+      const safeDisplayName = sanitizeDisplayName(targetUser.displayName);
+
+      setIsSyncing(true);
+      pendingWriteQueueRef.current = pendingWriteQueueRef.current
+        .then(async () => {
+          try {
+            if (!cloudDocExistsRef.current) {
+              await setDoc(docRef, {
+                ownerId: targetUid,
+                displayName: safeDisplayName,
+                watchedIds: payloadIds,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              });
+              cloudDocExistsRef.current = true;
+              setCloudDocExists(true);
+            } else {
+              await updateDoc(docRef, {
+                watchedIds: payloadIds,
+                updatedAt: serverTimestamp(),
+              });
+            }
+          } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
+            if (msg.includes("Quota exceeded")) {
+              showToast(
+                "Przekroczono dzienny limit zapisów w bazie. Spróbuj ponownie jutro."
+              );
+            } else {
+              showToast("Nie udało się zapisać zmiany na Twoim koncie.");
+            }
+            try {
+              handleFirestoreError(
+                error,
+                cloudDocExistsRef.current
+                  ? OperationType.UPDATE
+                  : OperationType.CREATE,
+                docPath
+              );
+            } catch {
+              // Structured error already logged via handleFirestoreError
+            }
+          } finally {
+            setIsSyncing(false);
+          }
+        });
+    },
+    [showToast]
+  );
 
   const filteredMovies = useMemo(() => {
     const query = normalizeText(searchQuery);
@@ -118,17 +292,84 @@ export default function App() {
     }
   }, [filteredMovies, highlightedId]);
 
-  const toggleMovie = useCallback((id: number) => {
-    setWatchedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
+  const toggleMovie = useCallback(
+    (id: number) => {
+      if (user) {
+        if (!cloudLoaded) {
+          showToast("Poczekaj chwilę, trwa wczytywanie Twojej listy...");
+          return;
+        }
+        const next = new Set(cloudWatchedIdsRef.current);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        cloudWatchedIdsRef.current = next;
+        setCloudWatchedIds(next);
+        persistCloudWatchedIds(user, next);
       } else {
-        next.add(id);
+        setLocalWatchedIds((prev) => {
+          const next = new Set(prev);
+          if (next.has(id)) {
+            next.delete(id);
+          } else {
+            next.add(id);
+          }
+          return next;
+        });
       }
-      return next;
-    });
-  }, []);
+    },
+    [user, cloudLoaded, persistCloudWatchedIds, showToast]
+  );
+
+  const handleSignIn = useCallback(async () => {
+    if (isAuthBusy) return;
+    setIsAuthBusy(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+      showToast("Zalogowano! Korzystasz teraz ze swojej prywatnej listy.");
+    } catch (error) {
+      const code =
+        typeof error === "object" && error !== null && "code" in error
+          ? String((error as { code?: unknown }).code)
+          : "";
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        // User intentionally closed the popup
+      } else if (code === "auth/popup-blocked") {
+        showToast("Przeglądarka zablokowała okno logowania. Zezwól na wyskakujące okna.");
+      } else if (code === "auth/unauthorized-domain") {
+        showToast("Ta domena nie jest jeszcze autoryzowana w ustawieniach logowania.");
+      } else {
+        showToast("Nie udało się zalogować. Spróbuj ponownie.");
+      }
+    } finally {
+      setIsAuthBusy(false);
+    }
+  }, [isAuthBusy, showToast]);
+
+  const handleSignOut = useCallback(async () => {
+    if (isAuthBusy) return;
+    setIsAuthBusy(true);
+    try {
+      await signOut(auth);
+      showToast("Wylogowano. Wyświetlana jest lokalna lista z tej przeglądarki.");
+    } catch {
+      showToast("Nie udało się wylogować.");
+    } finally {
+      setIsAuthBusy(false);
+    }
+  }, [isAuthBusy, showToast]);
+
+  const handleImportLocalToCloud = useCallback(() => {
+    if (!user || !cloudLoaded || localWatchedIds.size === 0) return;
+    const merged = new Set([...cloudWatchedIdsRef.current, ...localWatchedIds]);
+    cloudWatchedIdsRef.current = merged;
+    setCloudWatchedIds(merged);
+    persistCloudWatchedIds(user, merged);
+    setImportBannerDismissed(true);
+    showToast(`Przeniesiono ${localWatchedIds.size} filmów na Twoje konto!`);
+  }, [user, cloudLoaded, localWatchedIds, persistCloudWatchedIds, showToast]);
 
   const pickRandomMovie = useCallback(
     (excludeId?: number) => {
@@ -213,10 +454,21 @@ export default function App() {
   }, [watchedIds.size, showToast]);
 
   const handleConfirmReset = useCallback(() => {
-    setWatchedIds(new Set());
+    const emptySet = new Set<number>();
+    if (user) {
+      if (!cloudLoaded) {
+        showToast("Poczekaj chwilę, trwa wczytywanie Twojej listy...");
+        return;
+      }
+      cloudWatchedIdsRef.current = emptySet;
+      setCloudWatchedIds(emptySet);
+      persistCloudWatchedIds(user, emptySet);
+    } else {
+      setLocalWatchedIds(emptySet);
+    }
     setIsResetModalOpen(false);
     showToast("Postęp został zresetowany.");
-  }, [showToast]);
+  }, [user, cloudLoaded, persistCloudWatchedIds, showToast]);
 
   const handleMarkRandomWatched = useCallback(() => {
     if (!randomModalMovie) return;
@@ -272,28 +524,83 @@ export default function App() {
               </div>
             </div>
 
-            {/* Licznik postępu */}
-            <div className="flex items-center justify-between sm:justify-end gap-4 bg-zinc-900/90 border border-zinc-800 px-4 py-2 rounded-xl">
-              <div className="text-left sm:text-right">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
-                  Obejrzano
+            {/* Konto użytkownika i licznik postępu */}
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
+              {authReady && (
+                user ? (
+                  <div className="flex items-center gap-2.5 bg-zinc-900/90 border border-zinc-800 px-3 py-1.5 rounded-xl">
+                    {user.photoURL && !avatarError ? (
+                      <img
+                        src={user.photoURL}
+                        alt={user.displayName || "Profil"}
+                        referrerPolicy="no-referrer"
+                        onError={() => setAvatarError(true)}
+                        className="w-7 h-7 rounded-full object-cover border border-amber-500/40 flex-shrink-0"
+                      />
+                    ) : (
+                      <div className="w-7 h-7 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 flex-shrink-0">
+                        <UserIcon className="w-3.5 h-3.5" />
+                      </div>
+                    )}
+                    <div className="leading-tight min-w-0 max-w-[130px] sm:max-w-[160px]">
+                      <div className="text-xs font-semibold text-white truncate">
+                        {user.displayName || "Moje konto"}
+                      </div>
+                      <div className="text-[10px] text-amber-400/90 font-medium">
+                        {isSyncing ? "Zapisywanie..." : "Moja lista"}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      disabled={isAuthBusy}
+                      title="Wyloguj się"
+                      aria-label="Wyloguj się"
+                      className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition cursor-pointer disabled:opacity-50"
+                    >
+                      <LogOut className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSignIn}
+                    disabled={isAuthBusy}
+                    title="Zaloguj się przez Google, aby mieć własną listę synchronizowaną między urządzeniami"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 hover:border-amber-500/50 text-zinc-100 text-xs sm:text-sm font-semibold transition cursor-pointer disabled:opacity-60"
+                  >
+                    {isAuthBusy ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+                    ) : (
+                      <LogIn className="w-4 h-4 text-amber-400" />
+                    )}
+                    <span>Moja lista (Google)</span>
+                  </button>
+                )
+              )}
+
+              <div className="flex items-center gap-4 bg-zinc-900/90 border border-zinc-800 px-4 py-2 rounded-xl">
+                <div className="text-left sm:text-right">
+                  <div className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
+                    Obejrzano
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-lg sm:text-xl font-extrabold text-amber-400 tabular-nums">
+                      {watchedCount}
+                    </span>
+                    <span className="text-sm text-zinc-500 font-medium tabular-nums">
+                      / {totalCount}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-lg sm:text-xl font-extrabold text-amber-400 tabular-nums">
-                    {watchedCount}
-                  </span>
-                  <span className="text-sm text-zinc-500 font-medium tabular-nums">
-                    / {totalCount}
-                  </span>
-                </div>
-              </div>
-              <div className="h-8 w-px bg-zinc-800" />
-              <div className="text-right min-w-[3.2rem]">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
-                  Postęp
-                </div>
-                <div className="text-lg sm:text-xl font-bold text-white tabular-nums">
-                  {watchedPercent}%
+                <div className="h-8 w-px bg-zinc-800" />
+                <div className="text-right min-w-[3.2rem]">
+                  <div className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
+                    Postęp
+                  </div>
+                  <div className="text-lg sm:text-xl font-bold text-white tabular-nums">
+                    {watchedPercent}%
+                  </div>
                 </div>
               </div>
             </div>
@@ -311,6 +618,52 @@ export default function App() {
 
       {/* Główna zawartość */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+        {/* Baner przeniesienia lokalnego postępu na konto */}
+        {user &&
+          cloudLoaded &&
+          !cloudDocExists &&
+          localWatchedIds.size > 0 &&
+          !importBannerDismissed && (
+            <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/35 rounded-2xl px-4 py-3.5">
+              <p className="text-xs sm:text-sm text-amber-100 leading-relaxed">
+                Masz{" "}
+                <strong className="font-semibold text-amber-300 tabular-nums">
+                  {localWatchedIds.size}
+                </strong>{" "}
+                {localWatchedIds.size === 1
+                  ? "obejrzany film zapisany"
+                  : localWatchedIds.size >= 2 && localWatchedIds.size <= 4
+                    ? "obejrzane filmy zapisane"
+                    : "obejrzanych filmów zapisanych"}{" "}
+                lokalnie w tej przeglądarce. Chcesz przenieść je na swoje konto?
+              </p>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setImportBannerDismissed(true)}
+                  className="px-3 py-1.5 rounded-lg bg-zinc-900/70 hover:bg-zinc-800 border border-zinc-700/80 text-zinc-300 text-xs font-medium transition cursor-pointer"
+                >
+                  Pomiń
+                </button>
+                <button
+                  type="button"
+                  onClick={handleImportLocalToCloud}
+                  className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-semibold transition cursor-pointer"
+                >
+                  Przenieś na konto
+                </button>
+              </div>
+            </section>
+          )}
+
+        {/* Stan wczytywania listy użytkownika */}
+        {user && !cloudLoaded && (
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm text-zinc-400 bg-zinc-900/60 border border-zinc-800 rounded-xl px-4 py-2.5">
+            <Loader2 className="w-4 h-4 animate-spin text-amber-400 flex-shrink-0" />
+            <span>Wczytywanie Twojej listy...</span>
+          </div>
+        )}
+
         {/* Panel sterowania: wyszukiwarka, filtry i akcje */}
         <section className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-4 shadow-sm">
           <div className="flex flex-col md:flex-row gap-3">
