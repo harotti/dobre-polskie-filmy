@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dobre polskie filmy — Checklista (211 tytułów)</title>
+  <!-- Ładowanie Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Konfiguracja czcionki Inter i kolorów -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0a0a0c;
+      color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Niestandardowy pasek przewijania */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #111115;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #d97706;
+    }
+
+    /* Animacja podświetlenia wylosowanego filmu */
+    @keyframes highlightPulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.75);
+        background-color: rgba(245, 158, 11, 0.22);
+        border-color: rgba(245, 158, 11, 0.95);
+      }
+      50% {
+        box-shadow: 0 0 0 12px rgba(245, 158, 11, 0);
+        background-color: rgba(245, 158, 11, 0.14);
+        border-color: rgba(245, 158, 11, 0.75);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+      }
+    }
+
+    .movie-highlight {
+      animation: highlightPulse 2.2s ease-out 2;
+      border-color: #f59e0b !important;
+      background-color: rgba(245, 158, 11, 0.12) !important;
+    }
+
+    /* Płynne pojawianie się modalu i powiadomień */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+
+    /* Stylowanie checkboxa */
+    .custom-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 1.35rem;
+      height: 1.35rem;
+      border: 2px solid #52525b;
+      border-radius: 0.45rem;
+      background-color: #18181b;
+      cursor: pointer;
+      display: grid;
+      place-content: center;
+      transition: all 0.15s ease-in-out;
+      flex-shrink: 0;
+    }
+    .custom-checkbox:hover {
+      border-color: #f59e0b;
+    }
+    .custom-checkbox:checked {
+      background-color: #f59e0b;
+      border-color: #f59e0b;
+    }
+    .custom-checkbox:checked::before {
+      content: "";
+      width: 0.65rem;
+      height: 0.65rem;
+      transform: scale(1);
+      box-shadow: inset 1em 1em #0a0a0c;
+      clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Przyklejony nagłówek z postępem -->
+  <header class="sticky top-0 z-30 bg-[#0a0a0c]/90 backdrop-blur-md border-b border-zinc-800/80 shadow-lg">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <!-- Tytuł i podtytuł -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 flex-shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-zinc-950" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white leading-tight">
+              Dobre polskie filmy
+            </h1>
+            <p class="text-xs sm:text-sm text-zinc-400">
+              Interaktywna checklista • 211 tytułów
+            </p>
+          </div>
+        </div>
+
+        <!-- Licznik postępu -->
+        <div class="flex items-center justify-between sm:justify-end gap-4 bg-zinc-900/90 border border-zinc-800 px-4 py-2 rounded-xl">
+          <div class="text-left sm:text-right">
+            <div class="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">Obejrzano</div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="watchedCount" class="text-lg sm:text-xl font-extrabold text-amber-400">0</span>
+              <span class="text-sm text-zinc-500 font-medium">/ 211</span>
+            </div>
+          </div>
+          <div class="h-8 w-px bg-zinc-800"></div>
+          <div class="text-right min-w-[3.2rem]">
+            <div class="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">Postęp</div>
+            <div id="watchedPercent" class="text-lg sm:text-xl font-bold text-white">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pasek postępu -->
+      <div class="mt-3.5 w-full h-2.5 bg-zinc-800/90 rounded-full overflow-hidden border border-zinc-700/50">
+        <div
+          id="progressBar"
+          class="h-full bg-gradient-to-r from-amber-600 via-amber-400 to-yellow-300 rounded-full transition-all duration-500 ease-out"
+          style="width: 0%"
+        ></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Główna zawartość -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+    <!-- Panel sterowania: wyszukiwarka, filtry i akcje -->
+    <section class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-4 shadow-sm">
+      <div class="flex flex-col md:flex-row gap-3">
+        <!-- Wyszukiwarka -->
+        <div class="relative flex-1">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/>
+          </svg>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Szukaj po tytule, roku lub numerze..."
+            class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500/80 focus:ring-2 focus:ring-amber-500/20 rounded-xl pl-11 pr-10 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition"
+          />
+          <button
+            id="clearSearchBtn"
+            type="button"
+            title="Wyczyść wyszukiwanie"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 p-1 rounded-lg transition"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Przyciski akcji -->
+        <div class="flex gap-2.5">
+          <button
+            id="randomBtn"
+            type="button"
+            class="flex-1 md:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-zinc-950 font-semibold text-sm transition shadow-md shadow-amber-500/15"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+              <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"></circle>
+              <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"></circle>
+              <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
+              <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"></circle>
+              <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"></circle>
+            </svg>
+            Wylosuj film
+          </button>
+
+          <button
+            id="resetBtn"
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-red-500/20 hover:text-red-300 hover:border-red-500/40 border border-zinc-700/80 text-zinc-300 font-medium text-sm transition active:scale-[0.98]"
+            title="Resetuj cały postęp"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="hidden sm:inline">Resetuj postęp</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filtry i licznik wyników -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-zinc-800/80">
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Filtry listy">
+          <button
+            type="button"
+            data-filter="all"
+            class="filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition border"
+          >
+            Wszystkie (<span id="countAll">211</span>)
+          </button>
+          <button
+            type="button"
+            data-filter="unwatched"
+            class="filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition border"
+          >
+            Nieobejrzane (<span id="countUnwatched">211</span>)
+          </button>
+          <button
+            type="button"
+            data-filter="watched"
+            class="filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition border"
+          >
+            Obejrzane (<span id="countWatched">0</span>)
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button
+            id="copyListBtn"
+            type="button"
+            title="Skopiuj postęp i listę obejrzanych filmów"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-950/60 hover:bg-zinc-800 border border-zinc-800 hover:border-amber-500/40 text-zinc-400 hover:text-amber-300 text-xs font-medium transition"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span>Kopiuj postęp</span>
+          </button>
+          <p id="resultsInfo" class="text-xs text-zinc-500 font-medium">
+            Wyświetlono: 211 z 211
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lista filmów -->
+    <section id="moviesList" class="space-y-2.5" aria-label="Lista filmów"></section>
+
+    <!-- Stan pusty (brak wyników) -->
+    <div id="emptyState" class="hidden text-center py-14 px-6 bg-zinc-900/50 border border-dashed border-zinc-800 rounded-2xl">
+      <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-zinc-800/80 flex items-center justify-center text-zinc-500">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+      <p id="emptyStateText" class="text-sm sm:text-base text-zinc-400 font-medium">
+        Nie znaleziono filmów spełniających podane kryteria.
+      </p>
+    </div>
+  </main>
+
+  <!-- Powiadomienie (Toast) -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden">
+    <div class="animate-fade-in px-4 py-2.5 rounded-xl bg-zinc-900 border border-amber-500/40 text-amber-200 text-sm font-medium shadow-2xl shadow-black/50 flex items-center gap-2 whitespace-nowrap">
+      <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+      <span id="toastMessage">Powiadomienie</span>
+    </div>
+  </div>
+
+  <!-- Własny modal wylosowanego filmu -->
+  <div id="randomModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="animate-fade-in w-full max-w-md bg-zinc-900 border border-amber-500/40 rounded-2xl p-6 shadow-2xl shadow-amber-500/10">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 flex-shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+              <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"></circle>
+              <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"></circle>
+              <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
+              <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"></circle>
+              <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"></circle>
+            </svg>
+          </div>
+          <div>
+            <p class="text-[11px] uppercase tracking-wider text-amber-400 font-semibold">Wylosowany film</p>
+            <span id="randomMovieMeta" class="text-xs text-zinc-400 font-medium">#1 • 1984</span>
+          </div>
+        </div>
+        <button
+          id="closeRandomModalBtn"
+          type="button"
+          class="text-zinc-500 hover:text-zinc-200 p-1 rounded-lg transition"
+          aria-label="Zamknij"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="mt-5 p-4 rounded-xl bg-zinc-950/70 border border-zinc-800 text-center">
+        <h2 id="randomMovieTitle" class="text-xl sm:text-2xl font-bold text-white leading-snug">
+          Tytuł filmu
+        </h2>
+        <p id="randomMovieYear" class="text-sm text-amber-400/90 font-semibold mt-1">
+          (Rok)
+        </p>
+      </div>
+
+      <div class="mt-6 flex flex-wrap items-center justify-end gap-2.5">
+        <button
+          id="rerollRandomBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-medium transition"
+        >
+          Losuj inny
+        </button>
+        <button
+          id="markRandomWatchedBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-semibold transition shadow-lg shadow-amber-500/20"
+        >
+          Oznacz jako obejrzany
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Własny modal potwierdzenia resetu (zamiast confirm()) -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="animate-fade-in w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 flex-shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-white">Resetować cały postęp?</h2>
+          <p class="text-sm text-zinc-400 mt-1 leading-relaxed">
+            Spowoduje to odznaczenie wszystkich obejrzanych filmów z Twojej listy. Tej operacji nie można cofnąć.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button
+          id="cancelResetBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-medium transition"
+        >
+          Anuluj
+        </button>
+        <button
+          id="confirmResetBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition shadow-lg shadow-red-600/20"
+        >
+          Tak, resetuj
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logika aplikacji -->
+  <script>
+    // Pełna lista 211 filmów z dokładnymi numerami, tytułami i rokiem produkcji
+    const MOVIES = [
+      { id: 1, title: "Vabank II, czyli riposta", year: 1984 },
+      { id: 2, title: "Ziemia obiecana", year: 1974 },
+      { id: 3, title: "Na układy nie ma rady", year: 2017 },
+      { id: 4, title: "Jak rozpętałem drugą wojnę światową", year: 1969 },
+      { id: 5, title: "Rękopis znaleziony w Saragossie", year: 1964 },
+      { id: 6, title: "Człowiek na torze", year: 1956 },
+      { id: 7, title: "Dzień świra", year: 2002 },
+      { id: 8, title: "Pociąg", year: 1959 },
+      { id: 9, title: "Przesłuchanie", year: 1982 },
+      { id: 10, title: "Bal na dworcu w Koluszkach", year: 1989 },
+      { id: 11, title: "Wielka majówka", year: 1981 },
+      { id: 12, title: "Pierścień i róża", year: 1986 },
+      { id: 13, title: "Trzy kolory: Czerwony", year: 1994 },
+      { id: 14, title: "Ucieczka z kina \"Wolność\"", year: 1990 },
+      { id: 15, title: "Demony wojny wg Goi", year: 1998 },
+      { id: 16, title: "Lekarstwo na miłość", year: 1966 },
+      { id: 17, title: "Sami swoi", year: 1967 },
+      { id: 18, title: "Gangsterzy i filantropi", year: 1962 },
+      { id: 19, title: "Kanał", year: 1956 },
+      { id: 20, title: "Baza ludzi umarłych", year: 1958 },
+      { id: 21, title: "Vabank", year: 1981 },
+      { id: 22, title: "Kiler-ów 2-óch", year: 1999 },
+      { id: 23, title: "Kiler", year: 1997 },
+      { id: 24, title: "Amator", year: 1979 },
+      { id: 25, title: "Miś", year: 1980 },
+      { id: 26, title: "Poszukiwany, poszukiwana", year: 1972 },
+      { id: 27, title: "Pułkownik Kwiatkowski", year: 1995 },
+      { id: 28, title: "Psy II: Ostatnia krew", year: 1994 },
+      { id: 29, title: "Poranek kojota", year: 2001 },
+      { id: 30, title: "Konsul", year: 1989 },
+      { id: 31, title: "Piętro wyżej", year: 1937 },
+      { id: 32, title: "Włóczęgi", year: 1939 },
+      { id: 33, title: "Kroll", year: 1991 },
+      { id: 34, title: "Piłkarski poker", year: 1989 },
+      { id: 35, title: "Rejs", year: 1970 },
+      { id: 36, title: "Skarb", year: 1948 },
+      { id: 37, title: "Zezowate szczęście", year: 1960 },
+      { id: 38, title: "Show", year: 2003 },
+      { id: 39, title: "Szczur", year: 1994 },
+      { id: 40, title: "Ostatnia misja", year: 1999 },
+      { id: 41, title: "To ja, złodziej", year: 2000 },
+      { id: 42, title: "Siekierezada", year: 1985 },
+      { id: 43, title: "Bilet powrotny", year: 1978 },
+      { id: 44, title: "Westerplatte", year: 1967 },
+      { id: 45, title: "Wesele", year: 2004 },
+      { id: 46, title: "Orzeł", year: 1958 },
+      { id: 47, title: "Zakazane piosenki", year: 1946 },
+      { id: 48, title: "Wielki bieg", year: 1981 },
+      { id: 49, title: "Pasażerka", year: 1963 },
+      { id: 50, title: "Trzy kolory: Biały", year: 1994 },
+      { id: 51, title: "Eroica", year: 1957 },
+      { id: 52, title: "Pętla", year: 1957 },
+      { id: 53, title: "C.K. Dezerterzy", year: 1985 },
+      { id: 54, title: "Sprawa Gorgonowej", year: 1977 },
+      { id: 55, title: "Europa Europa", year: 1990 },
+      { id: 56, title: "Podwójne życie Weroniki", year: 1991 },
+      { id: 57, title: "Hallo Szpicbródka, czyli ostatni występ króla kasiarzy", year: 1978 },
+      { id: 58, title: "Brunet wieczorową porą", year: 1976 },
+      { id: 59, title: "Prom do Szwecji", year: 1979 },
+      { id: 60, title: "Ostatni kurs", year: 1963 },
+      { id: 61, title: "Wśród nocnej ciszy", year: 1978 },
+      { id: 62, title: "Morderca zostawia ślad", year: 1967 },
+      { id: 63, title: "Nie zaznasz spokoju", year: 1977 },
+      { id: 64, title: "Przeciwko Bogom", year: 1961 },
+      { id: 65, title: "Kardiogram", year: 1971 },
+      { id: 66, title: "Ciemna rzeka", year: 1973 },
+      { id: 67, title: "Prawo i pięść", year: 1964 },
+      { id: 68, title: "Jak daleko stąd, jak blisko", year: 1971 },
+      { id: 69, title: "Pożegnania", year: 1958 },
+      { id: 70, title: "Biały niedźwiedź", year: 1959 },
+      { id: 71, title: "Hubal", year: 1973 },
+      { id: 72, title: "Zapamiętaj imię swoje", year: 1974 },
+      { id: 73, title: "Wielki Szu", year: 1982 },
+      { id: 74, title: "Świadectwo urodzenia", year: 1961 },
+      { id: 75, title: "Kingsajz", year: 1987 },
+      { id: 76, title: "Wszystko na sprzedaż", year: 1968 },
+      { id: 77, title: "Inspekcja pana Anatola", year: 1959 },
+      { id: 78, title: "Ewa chce spać", year: 1957 },
+      { id: 79, title: "Niekochana", year: 1965 },
+      { id: 80, title: "Milioner", year: 1977 },
+      { id: 81, title: "Żółty szalik", year: 2000 },
+      { id: 82, title: "Psy", year: 1992 },
+      { id: 83, title: "Sublokator", year: 1966 },
+      { id: 84, title: "Lalka", year: 1968 },
+      { id: 85, title: "Chłopi", year: 1973 },
+      { id: 86, title: "Epilog norymberski", year: 1970 },
+      { id: 87, title: "Agent nr 1", year: 1971 },
+      { id: 88, title: "Marysia i Napoleon", year: 1966 },
+      { id: 89, title: "Cwał", year: 1995 },
+      { id: 90, title: "Antek Policmajster", year: 1935 },
+      { id: 91, title: "Kapelusz Pana Anatola", year: 1957 },
+      { id: 92, title: "Jadzia", year: 1936 },
+      { id: 93, title: "Jego ekscelencja subiekt", year: 1933 },
+      { id: 94, title: "Dodek na froncie", year: 1936 },
+      { id: 95, title: "Piekło i niebo", year: 1966 },
+      { id: 96, title: "Giuseppe w Warszawie", year: 1964 },
+      { id: 97, title: "Człowiek z M-3", year: 1968 },
+      { id: 98, title: "Wrzos", year: 1938 },
+      { id: 99, title: "Pani minister tańczy", year: 1937 },
+      { id: 100, title: "Pogoda na jutro", year: 2003 },
+      { id: 101, title: "Cesarskie cięcie", year: 1987 },
+      { id: 102, title: "Rzeczpospolita babska", year: 1969 },
+      { id: 103, title: "Paweł i Gaweł", year: 1938 },
+      { id: 104, title: "Jaśnie pan szofer", year: 1935 },
+      { id: 105, title: "Obywatel Piszczyk", year: 1988 },
+      { id: 106, title: "Jak zdobyć pieniądze, kobietę i sławę", year: 1969 },
+      { id: 107, title: "Krzyżacy", year: 1960 },
+      { id: 108, title: "Wyrok śmierci", year: 1980 },
+      { id: 109, title: "Sprawa pilota Maresza", year: 1955 },
+      { id: 110, title: "25 lat niewinności. Sprawa Tomka Komendy", year: 2020 },
+      { id: 111, title: "Sara", year: 1997 },
+      { id: 112, title: "Sztos", year: 1997 },
+      { id: 113, title: "Operacja Samum", year: 1999 },
+      { id: 114, title: "Szatan z 7-ej klasy", year: 1960 },
+      { id: 115, title: "PitBull", year: 2005 },
+      { id: 116, title: "Szwadron", year: 1992 },
+      { id: 117, title: "Katyń", year: 2007 },
+      { id: 118, title: "Epitafium dla Barbary Radziwiłłówny", year: 1982 },
+      { id: 119, title: "Faraon", year: 1965 },
+      { id: 120, title: "Danton", year: 1982 },
+      { id: 121, title: "Śmierć jak kromka chleba", year: 1994 },
+      { id: 122, title: "Ludzie z pociągu", year: 1961 },
+      { id: 123, title: "Wielka wsypa", year: 1992 },
+      { id: 124, title: "Sól ziemi czarnej", year: 1969 },
+      { id: 125, title: "Pianista", year: 2002 },
+      { id: 126, title: "Korespondent Bryan", year: 2010 },
+      { id: 127, title: "Korczak", year: 1990 },
+      { id: 128, title: "Gdzie jest generał...", year: 1963 },
+      { id: 129, title: "Dziś w nocy umrze miasto", year: 1961 },
+      { id: 130, title: "Generał Nil", year: 2009 },
+      { id: 131, title: "Dekalog V", year: 1988 },
+      { id: 132, title: "Pora umierać", year: 2007 },
+      { id: 133, title: "Śmierć prezydenta", year: 1977 },
+      { id: 134, title: "Powstanie Warszawskie", year: 2014 },
+      { id: 135, title: "Krzysztof Krawczyk - całe moje życie", year: 2020 },
+      { id: 136, title: "Czas surferów", year: 2005 },
+      { id: 137, title: "Szczęśliwego Nowego Jorku", year: 1997 },
+      { id: 138, title: "Billboard", year: 1998 },
+      { id: 139, title: "Zabić Sekala", year: 1998 },
+      { id: 140, title: "Miasto prywatne", year: 1994 },
+      { id: 141, title: "Sztuka kochania", year: 1989 },
+      { id: 142, title: "Magnat", year: 1986 },
+      { id: 143, title: "Zabij mnie, glino", year: 1987 },
+      { id: 144, title: "Dom wariatów", year: 1984 },
+      { id: 145, title: "Porno", year: 1989 },
+      { id: 146, title: "Nic śmiesznego", year: 1995 },
+      { id: 147, title: "Tato", year: 1995 },
+      { id: 148, title: "Matka Królów", year: 1982 },
+      { id: 149, title: "Człowiek z żelaza", year: 1981 },
+      { id: 150, title: "Wodzirej", year: 1977 },
+      { id: 151, title: "Wściekły", year: 1979 },
+      { id: 152, title: "Kobieta samotna", year: 1981 },
+      { id: 153, title: "Żywot Mateusza", year: 1967 },
+      { id: 154, title: "Dług", year: 1999 },
+      { id: 155, title: "Salto", year: 1965 },
+      { id: 156, title: "Chłopaki nie płaczą", year: 2000 },
+      { id: 157, title: "Zapomniana melodia", year: 1938 },
+      { id: 158, title: "Krajobraz po bitwie", year: 1970 },
+      { id: 159, title: "Wszystko może się przytrafić", year: 1995 },
+      { id: 160, title: "Honor generała", year: 2007 },
+      { id: 161, title: "Ostatni etap", year: 1947 },
+      { id: 162, title: "Koziołek Matołek", year: 1960 },
+      { id: 163, title: "Do widzenia, do jutra...", year: 1960 },
+      { id: 164, title: "Ostatni świadek", year: 1969 },
+      { id: 165, title: "Jarzębina czerwona", year: 1969 },
+      { id: 166, title: "Znaki na drodze", year: 1969 },
+      { id: 167, title: "Urodziny młodego warszawiaka", year: 1980 },
+      { id: 168, title: "Kamienne tablice", year: 1983 },
+      { id: 169, title: "Dwaj panowie \"N\"", year: 1961 },
+      { id: 170, title: "Historia żółtej ciżemki", year: 1961 },
+      { id: 171, title: "Matka Joanna od Aniołów", year: 1961 },
+      { id: 172, title: "Ogniomistrz Kaleń", year: 1961 },
+      { id: 173, title: "Prom", year: 1970 },
+      { id: 174, title: "Brzezina", year: 1970 },
+      { id: 175, title: "\"Konsul\" i inni", year: 1970 },
+      { id: 176, title: "Akademia pana Kleksa", year: 1983 },
+      { id: 177, title: "Pan Anatol szuka miliona", year: 1958 },
+      { id: 178, title: "Hydrozagadka", year: 1970 },
+      { id: 179, title: "Życie za życie. Maksymilian Kolbe", year: 1991 },
+      { id: 180, title: "Wielka, większa i największa", year: 1962 },
+      { id: 181, title: "Kalosze szczęścia", year: 1958 },
+      { id: 182, title: "Akcja Brutus", year: 1970 },
+      { id: 183, title: "Akcja pod Arsenałem", year: 1977 },
+      { id: 184, title: "Poślizg", year: 1972 },
+      { id: 185, title: "Ocalić miasto", year: 1976 },
+      { id: 186, title: "Jeszcze tylko ten las", year: 1991 },
+      { id: 187, title: "Pierścień księżnej Anny", year: 1970 },
+      { id: 188, title: "Jak być kochaną", year: 1962 },
+      { id: 189, title: "Spóźnieni przechodnie", year: 1962 },
+      { id: 190, title: "Nie lubię poniedziałku", year: 1971 },
+      { id: 191, title: "Brylanty pani Zuzy", year: 1971 },
+      { id: 192, title: "Motodrama", year: 1971 },
+      { id: 193, title: "Trzecia część nocy", year: 1971 },
+      { id: 194, title: "Pamiętnik pani Hanki", year: 1963 },
+      { id: 195, title: "Dwa żebra Adama", year: 1963 },
+      { id: 196, title: "Zbrodniarz i panna", year: 1963 },
+      { id: 197, title: "Żona dla Australijczyka", year: 1963 },
+      { id: 198, title: "Dziewczyny do wzięcia", year: 1972 },
+      { id: 199, title: "Zacne grzechy", year: 1963 },
+      { id: 200, title: "Trzeba zabić tę miłość", year: 1972 },
+      { id: 201, title: "Zawsze w niedziele", year: 1965 },
+      { id: 202, title: "Popioły", year: 1965 },
+      { id: 203, title: "Panienka z okienka", year: 1964 },
+      { id: 204, title: "Sekret Enigmy", year: 1979 },
+      { id: 205, title: "Ojciec królowej", year: 1979 },
+      { id: 206, title: "Aria dla atlety", year: 1979 },
+      { id: 207, title: "Godzina \"W\"", year: 1979 },
+      { id: 208, title: "Operacja Himmler", year: 1979 },
+      { id: 209, title: "Mysz", year: 1979 },
+      { id: 210, title: "300 mil do nieba", year: 1989 },
+      { id: 211, title: "Potop", year: 1974 }
+    ];
+
+    const STORAGE_KEY = "dobre_polskie_filmy_watched_v1";
+
+    // Stan aplikacji
+    let watchedIds = new Set();
+    let currentFilter = "all"; // 'all' | 'unwatched' | 'watched'
+    let searchQuery = "";
+    let highlightedId = null;
+    let toastTimeout = null;
+
+    // Elementy DOM
+    const moviesListEl = document.getElementById("moviesList");
+    const emptyStateEl = document.getElementById("emptyState");
+    const emptyStateTextEl = document.getElementById("emptyStateText");
+    const watchedCountEl = document.getElementById("watchedCount");
+    const watchedPercentEl = document.getElementById("watchedPercent");
+    const progressBarEl = document.getElementById("progressBar");
+    const searchInputEl = document.getElementById("searchInput");
+    const clearSearchBtnEl = document.getElementById("clearSearchBtn");
+    const randomBtnEl = document.getElementById("randomBtn");
+    const resetBtnEl = document.getElementById("resetBtn");
+    const resultsInfoEl = document.getElementById("resultsInfo");
+    const countAllEl = document.getElementById("countAll");
+    const countUnwatchedEl = document.getElementById("countUnwatched");
+    const countWatchedEl = document.getElementById("countWatched");
+    const filterButtons = document.querySelectorAll(".filter-btn");
+    const copyListBtnEl = document.getElementById("copyListBtn");
+    const randomModalEl = document.getElementById("randomModal");
+    const closeRandomModalBtnEl = document.getElementById("closeRandomModalBtn");
+    const rerollRandomBtnEl = document.getElementById("rerollRandomBtn");
+    const markRandomWatchedBtnEl = document.getElementById("markRandomWatchedBtn");
+    const randomMovieTitleEl = document.getElementById("randomMovieTitle");
+    const randomMovieYearEl = document.getElementById("randomMovieYear");
+    const randomMovieMetaEl = document.getElementById("randomMovieMeta");
+    const resetModalEl = document.getElementById("resetModal");
+    const cancelResetBtnEl = document.getElementById("cancelResetBtn");
+    const confirmResetBtnEl = document.getElementById("confirmResetBtn");
+    const toastEl = document.getElementById("toast");
+    const toastMessageEl = document.getElementById("toastMessage");
+
+    let currentPickedMovie = null;
+
+    /**
+     * Odczyt zapisanego postępu z localStorage
+     */
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          watchedIds = new Set(parsed.filter((id) => typeof id === "number"));
+        }
+      } catch (err) {
+        console.error("Błąd odczytu z localStorage:", err);
+      }
+    }
+
+    /**
+     * Zapis postępu do localStorage
+     */
+    function saveProgress() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...watchedIds]));
+      } catch (err) {
+        console.error("Błąd zapisu do localStorage:", err);
+      }
+    }
+
+    /**
+     * Losowanie nieobejrzanego filmu, otwarcie modalu oraz przewinięcie i podświetlenie
+     */
+    function pickRandomMovie() {
+      const unwatched = MOVIES.filter((m) => !watchedIds.has(m.id));
+      if (unwatched.length === 0) {
+        showToast("Gratulacje! Obejrzałeś już wszystkie filmy z listy!");
+        return;
+      }
+
+      const randomIndex = Math.floor(Math.random() * unwatched.length);
+      const picked = unwatched[randomIndex];
+      currentPickedMovie = picked;
+
+      // Jeśli filtr lub wyszukiwarka ukrywają wylosowany film, resetujemy je
+      if (currentFilter === "watched" || searchQuery.trim() !== "") {
+        currentFilter = "all";
+        searchQuery = "";
+        searchInputEl.value = "";
+        clearSearchBtnEl.classList.add("hidden");
+        updateFilterButtons();
+      }
+
+      highlightedId = picked.id;
+      renderList();
+
+      const targetEl = document.getElementById(`movie-${picked.id}`);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+
+      // Wypełnienie i wyświetlenie modalu z wylosowanym filmem
+      randomMovieMetaEl.textContent = `Pozycja #${picked.id} na liście`;
+      randomMovieTitleEl.textContent = picked.title;
+      randomMovieYearEl.textContent = `Rok produkcji: ${picked.year}`;
+      randomModalEl.classList.remove("hidden");
+      randomModalEl.classList.add("flex");
+
+      // Usunięcie klasy podświetlenia po zakończeniu animacji
+      setTimeout(() => {
+        if (highlightedId === picked.id) {
+          highlightedId = null;
+          const el = document.getElementById(`movie-${picked.id}`);
+          if (el) el.classList.remove("movie-highlight");
+        }
+      }, 4800);
+    }
+
+    function closeRandomModal() {
+      randomModalEl.classList.add("hidden");
+      randomModalEl.classList.remove("flex");
+    }
+
+    /**
+     * Kopiowanie postępu i listy obejrzanych filmów do schowka
+     */
+    function copyProgressToClipboard() {
+      const watchedMovies = MOVIES.filter((m) => watchedIds.has(m.id));
+      const percent = Math.round((watchedMovies.length / MOVIES.length) * 100);
+      let text = `Dobre polskie filmy — obejrzałem ${watchedMovies.length} / ${MOVIES.length} (${percent}%)`;
+
+      if (watchedMovies.length > 0) {
+        text += "\n\nObejrzane:\n" + watchedMovies.map((m) => `- ${m.id}. ${m.title} (${m.year})`).join("\n");
+      }
+
+      try {
+        const tempArea = document.createElement("textarea");
+        tempArea.value = text;
+        tempArea.style.position = "fixed";
+        tempArea.style.opacity = "0";
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempArea);
+        showToast("Skopiowano postęp do schowka!");
+      } catch (err) {
+        console.error("Nie udało się skopiować:", err);
+        showToast("Nie udało się skopiować tekstu.");
+      }
+    }
+
+    /**
+     * Wyświetlenie krótkiego powiadomienia na dole ekranu
+     */
+    function showToast(message) {
+      toastMessageEl.textContent = message;
+      toastEl.classList.remove("hidden");
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastEl.classList.add("hidden");
+      }, 3200);
+    }
+
+    /**
+     * Aktualizacja liczników i paska postępu
+     */
+    function updateStats() {
+      const total = MOVIES.length;
+      const watched = watchedIds.size;
+      const unwatched = total - watched;
+      const percent = total > 0 ? Math.round((watched / total) * 100) : 0;
+
+      watchedCountEl.textContent = watched;
+      watchedPercentEl.textContent = `${percent}%`;
+      progressBarEl.style.width = `${percent}%`;
+
+      countAllEl.textContent = total;
+      countUnwatchedEl.textContent = unwatched;
+      countWatchedEl.textContent = watched;
+    }
+
+    /**
+     * Aktualizacja stylów aktywnego przycisku filtra
+     */
+    function updateFilterButtons() {
+      filterButtons.forEach((btn) => {
+        const isActive = btn.dataset.filter === currentFilter;
+        if (isActive) {
+          btn.className = "filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition border bg-amber-500/15 border-amber-500/60 text-amber-300";
+        } else {
+          btn.className = "filter-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition border bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700";
+        }
+      });
+    }
+
+    /**
+     * Normalizacja tekstu do wyszukiwania (bez rozróżniania wielkości liter)
+     */
+    function normalizeText(text) {
+      return text.toString().toLowerCase().trim();
+    }
+
+    /**
+     * Filtrowanie listy filmów według aktywnego filtra i wyszukiwarki
+     */
+    function getFilteredMovies() {
+      const query = normalizeText(searchQuery);
+
+      return MOVIES.filter((movie) => {
+        const isWatched = watchedIds.has(movie.id);
+
+        if (currentFilter === "watched" && !isWatched) return false;
+        if (currentFilter === "unwatched" && isWatched) return false;
+
+        if (query) {
+          const matchTitle = normalizeText(movie.title).includes(query);
+          const matchYear = String(movie.year).includes(query);
+          const matchId = String(movie.id) === query || `${movie.id}.`.includes(query);
+          return matchTitle || matchYear || matchId;
+        }
+
+        return true;
+      });
+    }
+
+    /**
+     * Przełączanie statusu obejrzenia filmu
+     */
+    function toggleMovie(id) {
+      if (watchedIds.has(id)) {
+        watchedIds.delete(id);
+      } else {
+        watchedIds.add(id);
+      }
+      saveProgress();
+      updateStats();
+      renderList();
+    }
+
+    /**
+     * Renderowanie listy filmów w DOM
+     */
+    function renderList() {
+      const filtered = getFilteredMovies();
+      resultsInfoEl.textContent = `Wyświetlono: ${filtered.length} z ${MOVIES.length}`;
+
+      if (filtered.length === 0) {
+        moviesListEl.innerHTML = "";
+        emptyStateEl.classList.remove("hidden");
+        if (currentFilter === "watched" && watchedIds.size === 0) {
+          emptyStateTextEl.textContent = "Nie zaznaczyłeś jeszcze żadnego obejrzanego filmu.";
+        } else if (currentFilter === "unwatched" && watchedIds.size === MOVIES.length) {
+          emptyStateTextEl.textContent = "Gratulacje! Obejrzałeś wszystkie 211 filmów z listy!";
+        } else {
+          emptyStateTextEl.textContent = "Nie znaleziono filmów spełniających podane kryteria.";
+        }
+        return;
+      }
+
+      emptyStateEl.classList.add("hidden");
+      const fragment = document.createDocumentFragment();
+
+      filtered.forEach((movie) => {
+        const isWatched = watchedIds.has(movie.id);
+
+        const row = document.createElement("div");
+        row.id = `movie-${movie.id}`;
+        row.setAttribute("role", "button");
+        row.setAttribute("tabindex", "0");
+        row.setAttribute("aria-pressed", String(isWatched));
+
+        row.className = [
+          "group flex items-center gap-3.5 sm:gap-4 px-4 py-3.5 rounded-xl border cursor-pointer select-none transition-all duration-150",
+          isWatched
+            ? "bg-zinc-900/35 border-zinc-800/60 hover:bg-zinc-900/60"
+            : "bg-zinc-900/80 border-zinc-800 hover:border-amber-500/40 hover:bg-zinc-800/75"
+        ].join(" ");
+
+        if (highlightedId === movie.id) {
+          row.classList.add("movie-highlight");
+        }
+
+        // Checkbox
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = isWatched;
+        checkbox.className = "custom-checkbox";
+        checkbox.setAttribute("aria-label", `Oznacz jako obejrzany: ${movie.title}`);
+
+        // Zatrzymanie propagacji kliknięcia w sam checkbox, aby nie wywołać toggleMovie podwójnie
+        checkbox.addEventListener("click", (e) => {
+          e.stopPropagation();
+          toggleMovie(movie.id);
+        });
+
+        // Numer porządkowy
+        const numberBadge = document.createElement("span");
+        numberBadge.className = [
+          "w-8 sm:w-9 text-right text-xs sm:text-sm font-semibold tabular-nums flex-shrink-0",
+          isWatched ? "text-zinc-600" : "text-amber-500/90"
+        ].join(" ");
+        numberBadge.textContent = `${movie.id}.`;
+
+        // Tytuł filmu
+        const titleWrap = document.createElement("div");
+        titleWrap.className = "flex-1 min-w-0";
+
+        const titleEl = document.createElement("span");
+        titleEl.className = [
+          "text-sm sm:text-base font-medium leading-snug transition-colors block sm:inline",
+          isWatched
+            ? "line-through text-zinc-500 decoration-zinc-600"
+            : "text-zinc-100 group-hover:text-white"
+        ].join(" ");
+        titleEl.textContent = movie.title;
+
+        titleWrap.appendChild(titleEl);
+
+        // Rok produkcji
+        const yearBadge = document.createElement("span");
+        yearBadge.className = [
+          "px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums flex-shrink-0 border",
+          isWatched
+            ? "bg-zinc-900/50 border-zinc-800/60 text-zinc-600"
+            : "bg-zinc-950/70 border-zinc-800 text-zinc-400 group-hover:text-amber-300 group-hover:border-amber-500/30"
+        ].join(" ");
+        yearBadge.textContent = movie.year;
+
+        // Kliknięcie w cały wiersz
+        row.addEventListener("click", () => toggleMovie(movie.id));
+        row.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggleMovie(movie.id);
+          }
+        });
+
+        row.appendChild(checkbox);
+        row.appendChild(numberBadge);
+        row.appendChild(titleWrap);
+        row.appendChild(yearBadge);
+
+        fragment.appendChild(row);
+      });
+
+      moviesListEl.innerHTML = "";
+      moviesListEl.appendChild(fragment);
+    }
+
+    /**
+     * Obsługa modalu resetowania postępu
+     */
+    function openResetModal() {
+      if (watchedIds.size === 0) {
+        showToast("Lista jest już pusta — nie ma czego resetować.");
+        return;
+      }
+      resetModalEl.classList.remove("hidden");
+      resetModalEl.classList.add("flex");
+    }
+
+    function closeResetModal() {
+      resetModalEl.classList.add("hidden");
+      resetModalEl.classList.remove("flex");
+    }
+
+    function confirmReset() {
+      watchedIds.clear();
+      saveProgress();
+      updateStats();
+      renderList();
+      closeResetModal();
+      showToast("Postęp został zresetowany.");
+    }
+
+    // Podpięcie zdarzeń
+    searchInputEl.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      clearSearchBtnEl.classList.toggle("hidden", searchQuery.length === 0);
+      renderList();
+    });
+
+    clearSearchBtnEl.addEventListener("click", () => {
+      searchQuery = "";
+      searchInputEl.value = "";
+      clearSearchBtnEl.classList.add("hidden");
+      searchInputEl.focus();
+      renderList();
+    });
+
+    filterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        updateFilterButtons();
+        renderList();
+      });
+    });
+
+    randomBtnEl.addEventListener("click", pickRandomMovie);
+    copyListBtnEl.addEventListener("click", copyProgressToClipboard);
+    closeRandomModalBtnEl.addEventListener("click", closeRandomModal);
+    rerollRandomBtnEl.addEventListener("click", pickRandomMovie);
+    markRandomWatchedBtnEl.addEventListener("click", () => {
+      if (currentPickedMovie && !watchedIds.has(currentPickedMovie.id)) {
+        toggleMovie(currentPickedMovie.id);
+        showToast(`Oznaczono jako obejrzany: ${currentPickedMovie.title}`);
+      }
+      closeRandomModal();
+    });
+    resetBtnEl.addEventListener("click", openResetModal);
+    cancelResetBtnEl.addEventListener("click", closeResetModal);
+    confirmResetBtnEl.addEventListener("click", confirmReset);
+
+    // Zamknięcie modali po kliknięciu w tło lub naciśnięciu Escape
+    randomModalEl.addEventListener("click", (e) => {
+      if (e.target === randomModalEl) closeRandomModal();
+    });
+    resetModalEl.addEventListener("click", (e) => {
+      if (e.target === resetModalEl) closeResetModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!resetModalEl.classList.contains("hidden")) closeResetModal();
+        if (!randomModalEl.classList.contains("hidden")) closeRandomModal();
+      }
+    });
+
+    // Inicjalizacja aplikacji
+    loadProgress();
+    updateStats();
+    updateFilterButtons();
+    renderList();
+  </script>
+</body>
+</html>

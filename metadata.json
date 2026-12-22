@@ -1,0 +1,8 @@
+{
+  "name": "Remix Dobre polskie filmy — Checklista",
+  "description": "Interaktywna checklista 211 dobrych polskich filmów z wyszukiwarką, filtrami, losowaniem filmu i zapisem postępu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
